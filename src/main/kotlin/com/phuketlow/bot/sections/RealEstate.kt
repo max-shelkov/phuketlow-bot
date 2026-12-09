@@ -109,10 +109,13 @@ _Каталог в разработке…_
         bedRow.addAll(BED_OPTIONS.map { n -> (if (n == 4) "4+" else n.toString()) to "f_bed_$n" })
         rows += bedRow
 
-        // Пляж: Любой | <уникальные пляжи>
-        val beachRow = mutableListOf("Любой" to "f_beach_-1")
-        beaches.forEachIndexed { i, b -> beachRow += b to "f_beach_$i" }
-        rows += beachRow
+        // Пляж: Любой | <уникальные пляжи> — разбиваем на 2 строки по 5 кнопок,
+        // чтобы длинные названия (Банг Тао, Най Харн…) не обрезались.
+        val beachButtons = mutableListOf("Любой" to "f_beach_-1")
+        beaches.forEachIndexed { i, b -> beachButtons += b to "f_beach_$i" }
+        val half = (beachButtons.size + 1) / 2
+        rows += beachButtons.subList(0, half)
+        if (beachButtons.size > half) rows += beachButtons.subList(half, beachButtons.size)
 
         // Цена: Любая | до 30к | 30–50к | 50–100к | 100к+
         val priceRow = mutableListOf("Любая" to "f_price_-1")
