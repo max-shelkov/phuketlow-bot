@@ -35,7 +35,7 @@ object VillaStore {
      * Бот отправляет альбом по ссылкам — Telegram скачивает фото сам,
      * без загрузки с вашего ПК.
      */
-    const val PHOTO_BASE_URL = "https://raw.githubusercontent.com/max-shelkov/phuketlow-bot-photos/main/"
+    const val PHOTO_BASE_URL = "https://cdn.jsdelivr.net/gh/max-shelkov/phuketlow-bot-photos@main/"
 
     private const val MAX_PHOTOS = 10
 
