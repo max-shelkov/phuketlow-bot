@@ -41,6 +41,9 @@ object VillaStore {
 
     private var villas: List<Villa> = emptyList()
 
+    /** Каталог продажи (pre-sale проекты) — лист `buy`. */
+    private var saleVillas: List<Villa> = emptyList()
+
     /**
      * Публичная ссылка на фото по имени файла (из xlsx).
      * На хостинге все файлы .jpg — расширение нормализуем.
@@ -68,11 +71,22 @@ object VillaStore {
                     val list = parseSheet(sheet)
                     villas = list
                     logger.info("Loaded ${list.size} villa(s) from $XLSX_PATH (sheet: $SHEET_NAME)")
+
+                    // Лист продажи (pre-sale проекты) — опциональный.
+                    val buySheet = wb.getSheet("buy")
+                    if (buySheet != null) {
+                        val saleList = parseSheet(buySheet)
+                        saleVillas = saleList
+                        logger.info("Loaded ${saleList.size} sale project(s) from $XLSX_PATH (sheet: buy)")
+                    } else {
+                        logger.info("Sheet «buy» not found — section «Покупка» will be empty")
+                    }
                 }
             }
         } catch (e: Exception) {
             logger.error("Failed to load villas from $XLSX_PATH", e)
             villas = emptyList()
+            saleVillas = emptyList()
         }
     }
 
@@ -174,4 +188,10 @@ object VillaStore {
         villas.flatMap { it.beaches }
             .distinctBy { it.lowercase() }
             .sortedBy { it.lowercase() }
+
+    // --- API: продажа (pre-sale проекты) ---
+
+    fun saleAll(): List<Villa> = saleVillas
+
+    fun saleById(id: String): Villa? = saleVillas.find { it.id == id }
 }

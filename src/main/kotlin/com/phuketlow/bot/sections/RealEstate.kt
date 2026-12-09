@@ -71,14 +71,20 @@ object RealEstate {
                 }
             }
 
-            "real_estate_buy" -> SectionResponse(
-                """
+            "real_estate_buy" -> {
+                if (VillaStore.saleAll().isEmpty()) {
+                    SectionResponse(
+                        """
 💰 *Покупка недвижимости*
 
-_Каталог в разработке…_
-                """.trimIndent(),
-                Keyboard.inline()
-            )
+Список пока пуст. Заполните `src/main/xlsx/real_estate.xlsx` (лист `buy`).
+                        """.trimIndent(),
+                        Keyboard.inline()
+                    )
+                } else {
+                    showSaleList(chatId, 0)
+                }
+            }
 
             else -> SectionResponse("❓ Неизвестная команда", Keyboard.inline())
         }
@@ -214,11 +220,90 @@ _Каталог в разработке…_
         return showFilters(chatId)
     }
 
+    // ─── Продажа (pre-sale проекты) ─────────────────────────────────────────
+
+    /** Список проектов в продаже (пагинация по 10, без фильтров). */
+    fun showSaleList(chatId: Long, page: Int = 0): SectionResponse {
+        val all = VillaStore.saleAll()
+        if (all.isEmpty()) {
+            return SectionResponse(
+                """
+💰 *Покупка: ничего нет*
+
+Список пока пуст.
+                """.trimIndent(),
+                Keyboard.rows(listOf(listOf("⬅️ Меню" to "menu")))
+            )
+        }
+
+        val pages = (all.size + PAGE_SIZE - 1) / PAGE_SIZE
+        val p = page.coerceIn(0, pages - 1)
+        val slice = all.subList(p * PAGE_SIZE, minOf((p + 1) * PAGE_SIZE, all.size))
+
+        val text = buildString {
+            appendLine("💰 *Покупка: ${all.size} проект(ов)*")
+            appendLine()
+            append("Стр. ${p + 1} из $pages")
+        }
+
+        val rows = slice.map { v ->
+            listOf(saleButton(v) to "buy_${v.id}")
+        }.toMutableList()
+
+        // Навигация
+        val nav = mutableListOf<Pair<String, String>>()
+        if (p > 0) nav += "⬅️ Назад" to "buy_page_${p - 1}"
+        if (p < pages - 1) nav += "Вперёд ➡️" to "buy_page_${p + 1}"
+        if (nav.isNotEmpty()) rows += nav
+
+        return SectionResponse(text, Keyboard.rows(rows))
+    }
+
+    /** Карточка проекта в продаже (текст, без фото пока). */
+    fun showSaleCard(chatId: Long, projectId: String) {
+        val v = VillaStore.saleById(projectId)
+        if (v == null) {
+            TelegramClient.sendMessageWithMarkup(
+                chatId, "❌ Проект не найден (id=$projectId)", Keyboard.inline()
+            )
+            return
+        }
+
+        val text = buildString {
+            appendLine("💰 *${v.name}*")
+            appendLine()
+            if (v.description.isNotBlank()) {
+                appendLine(v.description)
+                appendLine()
+            }
+            appendLine("🏷️ Тип: ${v.category}")
+            appendLine("📍 Локация: ${v.beaches.joinToString(", ")}")
+            if (v.priceFrom > 0) {
+                appendLine("💰 От ${v.priceFrom} THB")
+            } else {
+                appendLine("💰 Цены уточняйте у менеджера")
+            }
+            appendLine()
+            append("📞 Для бронирования свяжитесь с менеджером")
+        }
+
+        val rows = mutableListOf<List<Pair<String, String>>>()
+        rows += listOf("⬅️ К списку" to "buy_list")
+        rows += listOf("📞 Менеджер" to "support")
+
+        TelegramClient.sendMessageWithMarkup(chatId, text, Keyboard.rows(rows))
+    }
+
     // ─── Помощники ───────────────────────────────────────────────────────────
 
     private fun villaButton(v: Villa): String {
         val price = if (v.priceFrom > 0) " · от ${v.priceFrom} THB/мес" else ""
         return "• ${v.name} · ${v.bedrooms} сп.$price"
+    }
+
+    private fun saleButton(v: Villa): String {
+        val price = if (v.priceFrom > 0) " · от ${v.priceFrom} THB" else ""
+        return "• ${v.name} · ${v.category}$price"
     }
 
     private fun bedLabel(n: Int): String = when (n) {

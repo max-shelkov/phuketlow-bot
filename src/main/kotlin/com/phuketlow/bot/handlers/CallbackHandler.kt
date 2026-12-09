@@ -93,6 +93,31 @@ object CallbackHandler {
                 TelegramClient.answerCallbackQuery(callbackId)
             }
 
+            // ── Продажа: список, пагинация, карточка ────────────────────────
+            data == "buy_list" -> {
+                val response = RealEstate.showSaleList(chatId, 0)
+                TelegramClient.sendMessageWithMarkup(
+                    chatId, response.text, response.keyboard
+                )
+                TelegramClient.answerCallbackQuery(callbackId)
+            }
+
+            data.startsWith("buy_page_") -> {
+                val page = data.removePrefix("buy_page_").toIntOrNull() ?: 0
+                val response = RealEstate.showSaleList(chatId, page)
+                TelegramClient.sendMessageWithMarkup(
+                    chatId, response.text, response.keyboard
+                )
+                TelegramClient.answerCallbackQuery(callbackId)
+            }
+
+            data.startsWith("buy_") -> {
+                val id = data.removePrefix("buy_")
+                TelegramClient.answerCallbackQuery(callbackId)
+                TelegramClient.sendChatAction(chatId, "typing")
+                RealEstate.showSaleCard(chatId, id)
+            }
+
             else -> {
                 val text = stubText(data)
                 TelegramClient.sendMessageWithMarkup(
