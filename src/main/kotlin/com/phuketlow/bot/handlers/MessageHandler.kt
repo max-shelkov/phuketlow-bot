@@ -26,7 +26,10 @@ object MessageHandler {
         TelegramClient.setChatMenuButton(chatId)
 
         // Команды выхода из режима поддержки — всегда работают
-        if (text in EXIT_COMMANDS) {
+        // (учитываем /start и /menu с возможными параметрами, напр. "/start menu")
+        val isExitCommand = text in EXIT_COMMANDS ||
+            text.startsWith("/start ") || text.startsWith("/menu ")
+        if (isExitCommand) {
             if (SupportMode.isActive(chatId)) {
                 Support.exit(chatId)
             }

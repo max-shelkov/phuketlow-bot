@@ -259,7 +259,7 @@ object RealEstate {
         return SectionResponse(text, Keyboard.rows(rows))
     }
 
-    /** Карточка проекта в продаже (текст, без фото пока). */
+    /** Карточка проекта в продаже: альбом фото + описание (или только текст, если фото нет). */
     fun showSaleCard(chatId: Long, projectId: String) {
         val v = VillaStore.saleById(projectId)
         if (v == null) {
@@ -269,13 +269,17 @@ object RealEstate {
             return
         }
 
-        val text = buildString {
+        val urls = v.photos.map { name -> VillaStore.photoUrl(name) }
+        logger.info("Sale ${v.name}: ${v.photos.size} photos in xlsx, ${urls.size} URL(s) ready")
+
+        // Подпись (Markdown). Лимит подписи к альбому — 1024 символа,
+        // поэтому описание обрезаем, а характеристики всегда сохраняем.
+        val header = buildString {
             appendLine("💰 *${v.name}*")
             appendLine()
-            if (v.description.isNotBlank()) {
-                appendLine(v.description)
-                appendLine()
-            }
+        }
+        val specs = buildString {
+            appendLine()
             appendLine("🏷️ Тип: ${v.category}")
             appendLine("📍 Локация: ${v.beaches.joinToString(", ")}")
             if (v.priceFrom > 0) {
@@ -287,11 +291,28 @@ object RealEstate {
             append("📞 Для бронирования свяжитесь с менеджером")
         }
 
-        val rows = mutableListOf<List<Pair<String, String>>>()
-        rows += listOf("⬅️ К списку" to "buy_list")
-        rows += listOf("📞 Менеджер" to "support")
+        val descBudget = CAPTION_LIMIT - header.length - specs.length - 1
+        val description = when {
+            descBudget <= 40 -> ""                                  // места нет — без описания
+            v.description.length > descBudget ->
+                v.description.take(descBudget - 1).trimEnd() + "…"  // обрезаем с многоточием
+            else -> v.description
+        }
 
-        TelegramClient.sendMessageWithMarkup(chatId, text, Keyboard.rows(rows))
+        val caption = header +
+            (if (description.isNotBlank()) description + "\n" else "") +
+            specs
+
+        if (urls.isNotEmpty()) {
+            TelegramClient.sendChatAction(chatId, "upload_photo")
+            sendPhotoAlbum(chatId, urls, caption)
+        } else {
+            // Без фото — текст с кнопками.
+            val rows = mutableListOf<List<Pair<String, String>>>()
+            rows += listOf("⬅️ К списку" to "buy_list")
+            rows += listOf("📞 Менеджер" to "support")
+            TelegramClient.sendMessageWithMarkup(chatId, caption, Keyboard.rows(rows))
+        }
     }
 
     // ─── Помощники ───────────────────────────────────────────────────────────

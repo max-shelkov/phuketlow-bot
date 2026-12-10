@@ -43,7 +43,9 @@ sudo mkdir -p "${APP_DIR}/data"
 sudo chown -R "${SERVICE_USER}:" "${APP_DIR}"
 
 echo "==> 5. Файл окружения с токеном"
-if [ -f .env ]; then
+if [ -f "${APP_DIR}/.env" ]; then
+    echo "    .env уже есть на сервере — оставляю как есть (не перезаписываю)"
+elif [ -f .env ]; then
     sudo cp .env "${APP_DIR}/.env"
     sudo chown "${SERVICE_USER}:" "${APP_DIR}/.env"
     sudo chmod 600 "${APP_DIR}/.env"
